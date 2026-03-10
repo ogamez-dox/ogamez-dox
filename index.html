@@ -1,0 +1,814 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Telehealth Visit · Doximity</title>
+  <style>
+    * { margin: 0; padding: 0; box-sizing: border-box; }
+
+    body {
+      background: #0a0a12;
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      height: 100vh;
+      overflow: hidden;
+      color: white;
+    }
+
+    .call-container {
+      position: relative;
+      width: 100vw;
+      height: 100vh;
+    }
+
+    /* Patient main video */
+    .patient-video {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      position: absolute;
+      top: 0; left: 0;
+    }
+
+    .patient-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(
+        to bottom,
+        rgba(0,0,0,0.5) 0%,
+        transparent 20%,
+        transparent 65%,
+        rgba(0,0,0,0.75) 100%
+      );
+    }
+
+    /* Visit info top left */
+    .visit-info {
+      position: absolute;
+      top: 20px;
+      left: 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      z-index: 10;
+    }
+
+    .visit-badge {
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+    }
+
+    .live-dot {
+      display: inline-block;
+      width: 8px; height: 8px;
+      background: #22c55e;
+      border-radius: 50%;
+      margin-right: 6px;
+      animation: pulse 1.5s infinite;
+    }
+
+    @keyframes pulse {
+      0%, 100% { opacity: 1; }
+      50% { opacity: 0.3; }
+    }
+
+    .timer {
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 8px;
+      padding: 8px 14px;
+      font-size: 13px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Patient name label */
+    .patient-label {
+      position: absolute;
+      bottom: 90px;
+      left: 24px;
+      z-index: 10;
+    }
+
+    .patient-label .name {
+      font-size: 16px;
+      font-weight: 600;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.9);
+    }
+
+    .patient-label .role-tag {
+      font-size: 12px;
+      color: rgba(255,255,255,0.55);
+      margin-top: 2px;
+    }
+
+    /* PiP container */
+    .pip-container {
+      position: absolute;
+      top: 20px;
+      right: 20px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      z-index: 20;
+    }
+
+    /* PiP tile base */
+    .pip-tile {
+      position: relative;
+      width: 210px;
+      height: 135px;
+      border-radius: 12px;
+      cursor: pointer;
+      border: 2px solid rgba(255,255,255,0.15);
+      transition: border-color 0.2s, width 0.2s, height 0.2s;
+      overflow: visible;
+    }
+
+    .pip-tile img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: 10px;
+      display: block;
+    }
+
+    .pip-overlay {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to bottom, transparent 40%, rgba(0,0,0,0.75) 100%);
+      border-radius: 10px;
+      pointer-events: none;
+    }
+
+    .pip-label {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      font-size: 12px;
+      font-weight: 600;
+      text-shadow: 0 1px 3px rgba(0,0,0,0.9);
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    .you-badge {
+      background: #3b82f6;
+      border-radius: 4px;
+      padding: 1px 5px;
+      font-size: 10px;
+      font-weight: 700;
+    }
+
+    /* Pattern badge label */
+    .pattern-tag {
+      position: absolute;
+      top: -22px;
+      left: 0;
+      background: rgba(99,102,241,0.85);
+      border-radius: 5px 5px 0 0;
+      padding: 2px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      white-space: nowrap;
+      color: white;
+    }
+
+    /* ── PATTERN 1: Hover overlay remove button ── */
+    .p1-remove {
+      position: absolute;
+      top: 8px;
+      right: 8px;
+      background: #ef4444;
+      border: none;
+      border-radius: 6px;
+      color: white;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 5px 9px;
+      cursor: pointer;
+      opacity: 0;
+      transition: opacity 0.15s;
+      z-index: 10;
+    }
+
+    .pip-tile:hover .p1-remove {
+      opacity: 1;
+    }
+
+    /* ── PATTERN 5: Three-dot menu ── */
+    .three-dot-btn {
+      position: absolute;
+      top: 8px;
+      left: 8px;
+      background: rgba(0,0,0,0.6);
+      backdrop-filter: blur(6px);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      color: white;
+      font-size: 15px;
+      width: 28px; height: 28px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      z-index: 10;
+      transition: background 0.15s;
+    }
+
+    .three-dot-btn:hover {
+      background: rgba(255,255,255,0.2);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: 40px;
+      left: 0;
+      background: #1c1c2e;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      min-width: 185px;
+      padding: 6px;
+      display: none;
+      z-index: 100;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+    }
+
+    .dropdown-menu.open { display: block; }
+
+    .dropdown-item {
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-size: 13px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      color: rgba(255,255,255,0.85);
+      transition: background 0.1s;
+    }
+
+    .dropdown-item:hover { background: rgba(255,255,255,0.08); }
+
+    .dropdown-item.danger { color: #f87171; }
+    .dropdown-item.danger:hover { background: rgba(239,68,68,0.12); }
+
+    .dropdown-divider {
+      height: 1px;
+      background: rgba(255,255,255,0.08);
+      margin: 4px 0;
+    }
+
+    /* ── PATTERN 4: Click to expand with action row ── */
+    .pip-tile.expanded {
+      border-color: #3b82f6;
+      width: 250px;
+      height: 162px;
+    }
+
+    .expand-actions {
+      position: absolute;
+      bottom: 8px;
+      right: 8px;
+      display: flex;
+      gap: 5px;
+      opacity: 0;
+      transition: opacity 0.2s;
+    }
+
+    .pip-tile.expanded .expand-actions { opacity: 1; }
+
+    .expand-btn {
+      background: rgba(0,0,0,0.75);
+      backdrop-filter: blur(4px);
+      border: 1px solid rgba(255,255,255,0.2);
+      border-radius: 6px;
+      color: white;
+      font-size: 11px;
+      font-weight: 600;
+      padding: 4px 8px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s;
+    }
+
+    .expand-btn:hover { background: rgba(255,255,255,0.2); }
+
+    .expand-btn.danger {
+      background: rgba(239,68,68,0.8);
+      border-color: #ef4444;
+    }
+
+    .expand-btn.danger:hover { background: #ef4444; }
+
+    /* ── PATTERN 2: Right-click context menu ── */
+    .context-menu {
+      position: fixed;
+      background: #1c1c2e;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      min-width: 185px;
+      padding: 6px;
+      z-index: 200;
+      display: none;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.7);
+    }
+
+    .context-menu.open { display: block; }
+
+    /* Bottom toolbar */
+    .toolbar {
+      position: absolute;
+      bottom: 0; left: 0; right: 0;
+      padding-bottom: 24px;
+      display: flex;
+      justify-content: center;
+      z-index: 15;
+    }
+
+    .toolbar-inner {
+      background: rgba(10,10,20,0.88);
+      backdrop-filter: blur(20px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 12px 20px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .tool-btn {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 12px;
+      color: white;
+      width: 54px; height: 54px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      font-size: 20px;
+      gap: 3px;
+      transition: background 0.15s;
+    }
+
+    .tool-btn span { font-size: 9px; color: rgba(255,255,255,0.55); }
+    .tool-btn:hover { background: rgba(255,255,255,0.15); }
+
+    .tool-btn.on {
+      background: rgba(59,130,246,0.25);
+      border-color: rgba(59,130,246,0.5);
+    }
+
+    .end-btn {
+      background: #ef4444;
+      border: none;
+      border-radius: 12px;
+      color: white;
+      width: 66px; height: 54px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 22px;
+      margin-left: 8px;
+      transition: background 0.15s;
+    }
+
+    .end-btn:hover { background: #dc2626; }
+
+    /* ── PATTERN 3: Participants slide panel ── */
+    .participants-panel {
+      position: absolute;
+      top: 0; right: 0; bottom: 0;
+      width: 300px;
+      background: rgba(10,10,22,0.96);
+      backdrop-filter: blur(20px);
+      border-left: 1px solid rgba(255,255,255,0.08);
+      transform: translateX(100%);
+      transition: transform 0.28s ease;
+      z-index: 40;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .participants-panel.open { transform: translateX(0); }
+
+    .panel-header {
+      padding: 20px;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .panel-header h3 { font-size: 15px; font-weight: 700; }
+
+    .p-count {
+      background: rgba(255,255,255,0.1);
+      border-radius: 20px;
+      padding: 2px 8px;
+      font-size: 12px;
+      color: rgba(255,255,255,0.5);
+      margin-left: 8px;
+    }
+
+    .panel-close {
+      background: none;
+      border: none;
+      color: rgba(255,255,255,0.45);
+      font-size: 20px;
+      cursor: pointer;
+      line-height: 1;
+    }
+
+    .panel-close:hover { color: white; }
+
+    .participant-list { padding: 10px; flex: 1; }
+
+    .p-row {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 8px;
+      border-radius: 10px;
+      transition: background 0.15s;
+    }
+
+    .p-row:hover { background: rgba(255,255,255,0.05); }
+
+    .p-avatar {
+      width: 40px; height: 40px;
+      border-radius: 50%;
+      object-fit: cover;
+      border: 2px solid rgba(255,255,255,0.1);
+    }
+
+    .p-info { flex: 1; }
+    .p-name { font-size: 14px; font-weight: 500; }
+    .p-role { font-size: 11px; color: rgba(255,255,255,0.4); margin-top: 2px; }
+
+    .p-btns { display: flex; gap: 5px; }
+
+    .p-btn {
+      background: rgba(255,255,255,0.07);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 6px;
+      color: rgba(255,255,255,0.55);
+      width: 30px; height: 30px;
+      display: flex; align-items: center; justify-content: center;
+      cursor: pointer;
+      font-size: 13px;
+      transition: all 0.15s;
+    }
+
+    .p-btn:hover { background: rgba(255,255,255,0.12); color: white; }
+
+    .p-btn.remove { color: #f87171; }
+    .p-btn.remove:hover {
+      background: rgba(239,68,68,0.15);
+      border-color: rgba(239,68,68,0.35);
+      color: #ef4444;
+    }
+
+    /* Legend */
+    .legend {
+      position: absolute;
+      bottom: 90px;
+      right: 20px;
+      background: rgba(0,0,0,0.72);
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 10px;
+      padding: 12px 14px;
+      font-size: 11px;
+      color: rgba(255,255,255,0.55);
+      line-height: 1.9;
+      z-index: 5;
+    }
+
+    .legend strong {
+      display: block;
+      color: rgba(255,255,255,0.85);
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      margin-bottom: 4px;
+    }
+
+    .leg-row { display: flex; gap: 7px; }
+    .leg-n { color: #818cf8; font-weight: 700; }
+
+    /* Confirmation dialog */
+    .dialog-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0,0,0,0.65);
+      backdrop-filter: blur(5px);
+      z-index: 300;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .dialog-backdrop.open { display: flex; }
+
+    .dialog {
+      background: #1a1a2e;
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 16px;
+      padding: 28px;
+      width: 360px;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.8);
+    }
+
+    .dialog h3 { font-size: 17px; font-weight: 700; margin-bottom: 10px; }
+    .dialog p { font-size: 14px; color: rgba(255,255,255,0.55); line-height: 1.55; margin-bottom: 24px; }
+
+    .dialog-actions { display: flex; gap: 10px; justify-content: flex-end; }
+
+    .btn-cancel {
+      background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.12);
+      border-radius: 10px;
+      color: white;
+      padding: 10px 20px;
+      font-size: 14px;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-cancel:hover { background: rgba(255,255,255,0.13); }
+
+    .btn-remove {
+      background: #ef4444;
+      border: none;
+      border-radius: 10px;
+      color: white;
+      padding: 10px 20px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+
+    .btn-remove:hover { background: #dc2626; }
+  </style>
+</head>
+<body>
+
+<div class="call-container" id="callContainer">
+
+  <!-- Patient main video -->
+  <img class="patient-video" src="https://i.pravatar.cc/1400?img=47" alt="Patient video feed">
+  <div class="patient-overlay"></div>
+
+  <!-- Top left: visit info -->
+  <div class="visit-info">
+    <div class="visit-badge"><span class="live-dot"></span>Visit in Progress</div>
+    <div class="timer" id="timer">00:07:23</div>
+  </div>
+
+  <!-- Patient name bottom left -->
+  <div class="patient-label">
+    <div class="name">Sarah Johnson</div>
+    <div class="role-tag">Patient</div>
+  </div>
+
+  <!-- PiP tiles top right -->
+  <div class="pip-container">
+
+    <!-- Doctor tile (You) — shows P1 + P4 + P5 -->
+    <div class="pip-tile" id="doctorTile"
+         onclick="handleTileClick('doctorTile', 'Dr. Marcus Reid', 'Physician')">
+      <span class="pattern-tag">P1 · P4 · P5 active on this tile</span>
+      <img src="https://i.pravatar.cc/400?img=12" alt="Doctor">
+      <div class="pip-overlay"></div>
+      <div class="pip-label">
+        <span class="you-badge">YOU</span> Dr. Reid
+      </div>
+
+      <!-- P1: Hover remove -->
+      <button class="p1-remove" onclick="event.stopPropagation(); openDialog('Dr. Marcus Reid', 'Physician')">✕ Remove</button>
+
+      <!-- P5: Three-dot dropdown -->
+      <button class="three-dot-btn" onclick="event.stopPropagation(); toggleDropdown('dd-doctor')">⋮</button>
+      <div class="dropdown-menu" id="dd-doctor">
+        <div class="dropdown-item" onclick="closeDropdowns()">📌 Pin to main view</div>
+        <div class="dropdown-item" onclick="closeDropdowns()">🔇 Mute audio</div>
+        <div class="dropdown-divider"></div>
+        <div class="dropdown-item danger" onclick="closeDropdowns(); openDialog('Dr. Marcus Reid', 'Physician')">✕ Remove from call</div>
+      </div>
+
+      <!-- P4: Expand click actions -->
+      <div class="expand-actions">
+        <button class="expand-btn" onclick="event.stopPropagation()">🔇 Mute</button>
+        <button class="expand-btn danger" onclick="event.stopPropagation(); openDialog('Dr. Marcus Reid', 'Physician')">✕ Remove</button>
+      </div>
+    </div>
+
+    <!-- Translator tile — shows P2 + P4 + P5 -->
+    <div class="pip-tile" id="translatorTile"
+         onclick="handleTileClick('translatorTile', 'Ana Reyes', 'Interpreter')"
+         oncontextmenu="openContextMenu(event, 'Ana Reyes', 'Interpreter')">
+      <span class="pattern-tag">P2 · P4 · P5 active on this tile</span>
+      <img src="https://i.pravatar.cc/400?img=33" alt="Translator">
+      <div class="pip-overlay"></div>
+      <div class="pip-label">Ana Reyes · Interpreter</div>
+
+      <!-- P5: Three-dot dropdown -->
+      <button class="three-dot-btn" onclick="event.stopPropagation(); toggleDropdown('dd-translator')">⋮</button>
+      <div class="dropdown-menu" id="dd-translator">
+        <div class="dropdown-item" onclick="closeDropdowns()">📌 Pin to main view</div>
+        <div class="dropdown-item" onclick="closeDropdowns()">🔇 Mute audio</div>
+        <div class="dropdown-divider"></div>
+        <div class="dropdown-item danger" onclick="closeDropdowns(); openDialog('Ana Reyes', 'Interpreter')">✕ Remove from call</div>
+      </div>
+
+      <!-- P4: Expand click actions -->
+      <div class="expand-actions">
+        <button class="expand-btn" onclick="event.stopPropagation()">🔇 Mute</button>
+        <button class="expand-btn danger" onclick="event.stopPropagation(); openDialog('Ana Reyes', 'Interpreter')">✕ Remove</button>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- Pattern legend (bottom right, above toolbar) -->
+  <div class="legend" id="legendBox">
+    <strong>Removal UI Patterns</strong>
+    <div class="leg-row"><span class="leg-n">P1</span> Hover tile → Remove button appears</div>
+    <div class="leg-row"><span class="leg-n">P2</span> Right-click tile → Context menu</div>
+    <div class="leg-row"><span class="leg-n">P3</span> "People" button → Slide panel</div>
+    <div class="leg-row"><span class="leg-n">P4</span> Click tile → Expand with actions</div>
+    <div class="leg-row"><span class="leg-n">P5</span> ⋮ menu on each tile</div>
+  </div>
+
+  <!-- Bottom toolbar -->
+  <div class="toolbar">
+    <div class="toolbar-inner">
+      <button class="tool-btn on">🎤<span>Mute</span></button>
+      <button class="tool-btn on">📹<span>Video</span></button>
+      <button class="tool-btn">🖥️<span>Share</span></button>
+      <button class="tool-btn" id="participantsBtn" onclick="togglePanel()">👥<span>People</span></button>
+      <button class="tool-btn">💬<span>Chat</span></button>
+      <button class="end-btn">📵</button>
+    </div>
+  </div>
+
+  <!-- P3: Participants slide panel -->
+  <div class="participants-panel" id="participantsPanel">
+    <div class="panel-header">
+      <div style="display:flex;align-items:center;">
+        <h3>Participants</h3>
+        <span class="p-count">3</span>
+      </div>
+      <button class="panel-close" onclick="togglePanel()">✕</button>
+    </div>
+    <div class="participant-list">
+
+      <!-- Doctor (host, no remove) -->
+      <div class="p-row">
+        <img class="p-avatar" src="https://i.pravatar.cc/80?img=12" alt="Doctor">
+        <div class="p-info">
+          <div class="p-name">Dr. Marcus Reid &nbsp;<span style="font-size:10px;background:#3b82f6;border-radius:4px;padding:1px 6px;">YOU</span></div>
+          <div class="p-role">Physician · Host</div>
+        </div>
+        <div class="p-btns">
+          <button class="p-btn" title="Mute">🔇</button>
+        </div>
+      </div>
+
+      <!-- Patient -->
+      <div class="p-row">
+        <img class="p-avatar" src="https://i.pravatar.cc/80?img=47" alt="Patient">
+        <div class="p-info">
+          <div class="p-name">Sarah Johnson</div>
+          <div class="p-role">Patient</div>
+        </div>
+        <div class="p-btns">
+          <button class="p-btn" title="Mute">🔇</button>
+          <button class="p-btn remove" title="Remove" onclick="openDialog('Sarah Johnson', 'Patient')">✕</button>
+        </div>
+      </div>
+
+      <!-- Translator -->
+      <div class="p-row">
+        <img class="p-avatar" src="https://i.pravatar.cc/80?img=33" alt="Translator">
+        <div class="p-info">
+          <div class="p-name">Ana Reyes</div>
+          <div class="p-role">Interpreter</div>
+        </div>
+        <div class="p-btns">
+          <button class="p-btn" title="Mute">🔇</button>
+          <button class="p-btn remove" title="Remove" onclick="openDialog('Ana Reyes', 'Interpreter')">✕</button>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- P2: Right-click context menu -->
+  <div class="context-menu" id="contextMenu">
+    <div class="dropdown-item" onclick="closeContextMenu()">📌 Pin to main view</div>
+    <div class="dropdown-item" onclick="closeContextMenu()">🔇 Mute audio</div>
+    <div class="dropdown-divider"></div>
+    <div class="dropdown-item danger" id="ctxRemoveBtn">✕ Remove from call</div>
+  </div>
+
+  <!-- Confirmation dialog -->
+  <div class="dialog-backdrop" id="dialogBackdrop">
+    <div class="dialog">
+      <h3 id="dialogTitle">Remove from call?</h3>
+      <p id="dialogBody">This will remove the participant from the visit. They won't be able to rejoin unless you invite them again.</p>
+      <div class="dialog-actions">
+        <button class="btn-cancel" onclick="closeDialog()">Cancel</button>
+        <button class="btn-remove" onclick="closeDialog()">Remove</button>
+      </div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  // Live timer
+  let secs = 443;
+  setInterval(() => {
+    secs++;
+    const m = String(Math.floor(secs / 60)).padStart(2, '0');
+    const s = String(secs % 60).padStart(2, '0');
+    document.getElementById('timer').textContent = `00:${m}:${s}`;
+  }, 1000);
+
+  // P4: Click to expand tile
+  function handleTileClick(id, name, role) {
+    const tile = document.getElementById(id);
+    const wasExpanded = tile.classList.contains('expanded');
+    document.querySelectorAll('.pip-tile').forEach(t => t.classList.remove('expanded'));
+    if (!wasExpanded) tile.classList.add('expanded');
+  }
+
+  // P5: Three-dot dropdown toggle
+  function toggleDropdown(id) {
+    const menu = document.getElementById(id);
+    const isOpen = menu.classList.contains('open');
+    closeDropdowns();
+    if (!isOpen) menu.classList.add('open');
+  }
+
+  function closeDropdowns() {
+    document.querySelectorAll('.dropdown-menu').forEach(m => m.classList.remove('open'));
+  }
+
+  // P3: Participants panel toggle
+  function togglePanel() {
+    document.getElementById('participantsPanel').classList.toggle('open');
+    document.getElementById('participantsBtn').classList.toggle('on');
+    // Hide legend when panel opens so they don't overlap
+    document.getElementById('legendBox').style.display =
+      document.getElementById('participantsPanel').classList.contains('open') ? 'none' : '';
+  }
+
+  // P2: Right-click context menu
+  function openContextMenu(e, name, role) {
+    e.preventDefault();
+    const menu = document.getElementById('contextMenu');
+    menu.style.left = e.clientX + 'px';
+    menu.style.top = e.clientY + 'px';
+    menu.classList.add('open');
+    document.getElementById('ctxRemoveBtn').onclick = () => {
+      closeContextMenu();
+      openDialog(name, role);
+    };
+  }
+
+  function closeContextMenu() {
+    document.getElementById('contextMenu').classList.remove('open');
+  }
+
+  // Confirmation dialog
+  function openDialog(name, role) {
+    document.getElementById('dialogTitle').textContent = `Remove ${name}?`;
+    document.getElementById('dialogBody').textContent =
+      `This will remove ${name} (${role}) from the visit. They won't be able to rejoin unless you invite them again.`;
+    document.getElementById('dialogBackdrop').classList.add('open');
+  }
+
+  function closeDialog() {
+    document.getElementById('dialogBackdrop').classList.remove('open');
+  }
+
+  // Close menus on outside click
+  document.addEventListener('click', (e) => {
+    if (!e.target.closest('.three-dot-btn') && !e.target.closest('.dropdown-menu')) closeDropdowns();
+    if (!e.target.closest('.pip-tile')) document.querySelectorAll('.pip-tile').forEach(t => t.classList.remove('expanded'));
+    if (!e.target.closest('.context-menu') && !e.target.closest('.pip-tile')) closeContextMenu();
+  });
+</script>
+
+</body>
+</html>
